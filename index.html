@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Udemy講座の作成進捗をJira風チケット管理で可視化するツール">
+  <title>Udemy講座 進捗管理</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ======== Top Navigation ======== -->
+    <nav class="topnav">
+      <div class="topnav__brand">
+        <span class="icon" id="nav-brand-icon"></span>
+        <span>Udemy 進捗管理</span>
+      </div>
+      <div class="topnav__spacer"></div>
+      <div class="topnav__actions">
+        <button class="btn btn-subtle" id="btn-import-export">
+          <span class="icon" id="icon-settings"></span>
+          データ管理
+        </button>
+        <button class="btn btn-primary" id="btn-add-course">
+          <span class="icon" id="icon-plus"></span>
+          作成
+        </button>
+      </div>
+    </nav>
+
+    <!-- ======== Main Content ======== -->
+    <main class="main-content">
+
+      <!-- ======== Dashboard View ======== -->
+      <div id="view-dashboard" class="view active">
+        <!-- Summary Bar -->
+        <div class="summary-bar" id="summary-bar">
+          <div class="summary-item summary-item--total">
+            <span class="summary-item__label">全講座</span>
+            <span class="summary-item__value" id="stat-total">0</span>
+          </div>
+          <div class="summary-item summary-item--done">
+            <span class="summary-item__label">完了</span>
+            <span class="summary-item__value" id="stat-done">0</span>
+          </div>
+          <div class="summary-item summary-item--progress">
+            <span class="summary-item__label">進行中</span>
+            <span class="summary-item__value" id="stat-progress">0</span>
+          </div>
+          <div class="summary-item summary-item--todo">
+            <span class="summary-item__label">未着手</span>
+            <span class="summary-item__value" id="stat-todo">0</span>
+          </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="toolbar">
+          <div class="search-box">
+            <span class="search-box__icon icon" id="icon-search"></span>
+            <input type="text" class="search-box__input" id="search-input" placeholder="講座名で検索..." autocomplete="off">
+          </div>
+          <select class="filter-select" id="filter-status">
+            <option value="all">すべて</option>
+            <option value="not-started">未着手</option>
+            <option value="in-progress">進行中</option>
+            <option value="completed">完了</option>
+          </select>
+          <select class="filter-select" id="filter-sort">
+            <option value="name-asc">名前 A→Z</option>
+            <option value="name-desc">名前 Z→A</option>
+            <option value="progress-asc">進捗 低→高</option>
+            <option value="progress-desc">進捗 高→低</option>
+            <option value="updated-desc">更新日 新しい順</option>
+            <option value="created-desc">作成日 新しい順</option>
+          </select>
+        </div>
+
+        <!-- Course List -->
+        <div class="course-list" id="course-list"></div>
+      </div>
+
+      <!-- ======== Course Detail View ======== -->
+      <div id="view-detail" class="view">
+        <div class="detail-header">
+          <button class="btn btn-icon detail-header__back" id="btn-back" title="戻る">
+            <span class="icon" id="icon-back"></span>
+          </button>
+          <h2 class="detail-header__title" id="detail-title"></h2>
+          <span class="detail-header__badge" id="detail-progress"></span>
+          <div class="view-toggle">
+            <button class="view-toggle__btn active" data-view="board" id="toggle-board">
+              <span class="icon" id="icon-board-toggle"></span> ボード
+            </button>
+            <button class="view-toggle__btn" data-view="list" id="toggle-list">
+              <span class="icon" id="icon-list-toggle"></span> リスト
+            </button>
+          </div>
+        </div>
+
+        <!-- Kanban Board -->
+        <div class="kanban-board" id="kanban-board">
+          <div class="kanban-column" data-status="TODO">
+            <div class="kanban-column__header">
+              <div class="kanban-column__title">
+                <span class="icon" id="icon-col-todo"></span> 未着手
+              </div>
+              <span class="kanban-column__count" data-count-status="TODO">0</span>
+            </div>
+            <div class="kanban-column__cards" data-drop-status="TODO"></div>
+          </div>
+          <div class="kanban-column" data-status="IN_PROGRESS">
+            <div class="kanban-column__header">
+              <div class="kanban-column__title">
+                <span class="icon" id="icon-col-progress"></span> 作業中
+              </div>
+              <span class="kanban-column__count" data-count-status="IN_PROGRESS">0</span>
+            </div>
+            <div class="kanban-column__cards" data-drop-status="IN_PROGRESS"></div>
+          </div>
+          <div class="kanban-column" data-status="IN_REVIEW">
+            <div class="kanban-column__header">
+              <div class="kanban-column__title">
+                <span class="icon" id="icon-col-review"></span> 確認中
+              </div>
+              <span class="kanban-column__count" data-count-status="IN_REVIEW">0</span>
+            </div>
+            <div class="kanban-column__cards" data-drop-status="IN_REVIEW"></div>
+          </div>
+          <div class="kanban-column" data-status="DONE">
+            <div class="kanban-column__header">
+              <div class="kanban-column__title">
+                <span class="icon" id="icon-col-done"></span> 完了
+              </div>
+              <span class="kanban-column__count" data-count-status="DONE">0</span>
+            </div>
+            <div class="kanban-column__cards" data-drop-status="DONE"></div>
+          </div>
+        </div>
+
+        <!-- Ticket List View -->
+        <div id="ticket-list-container" class="ticket-list-container" style="display: none;">
+          <div class="ticket-list-header">
+            <span>T</span>
+            <span>#</span>
+            <span>チケット名</span>
+            <span>ステータス</span>
+            <span>優先度</span>
+            <span>開始日</span>
+            <span>完了日</span>
+          </div>
+          <div class="ticket-list" id="ticket-list"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ======== Modals ======== -->
+
+    <!-- Add Course Modal -->
+    <div class="modal-overlay" id="modal-add-course">
+      <div class="modal">
+        <div class="modal__header">
+          <h3 class="modal__title">新規講座を追加</h3>
+          <button class="modal__close" data-close-modal="modal-add-course">
+            <span class="icon" id="icon-close-add"></span>
+          </button>
+        </div>
+        <div class="modal__body">
+          <div class="form-group">
+            <label class="form-label" for="input-course-name">講座名</label>
+            <input type="text" class="form-input" id="input-course-name" placeholder="例: FastAPI マスターコース" autocomplete="off">
+          </div>
+        </div>
+        <div class="modal__footer">
+          <button class="btn btn-subtle" data-close-modal="modal-add-course">キャンセル</button>
+          <button class="btn btn-primary" id="btn-confirm-add-course">追加</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Course Modal -->
+    <div class="modal-overlay" id="modal-edit-course">
+      <div class="modal">
+        <div class="modal__header">
+          <h3 class="modal__title">講座を編集</h3>
+          <button class="modal__close" data-close-modal="modal-edit-course">
+            <span class="icon" id="icon-close-edit"></span>
+          </button>
+        </div>
+        <div class="modal__body">
+          <div class="form-group">
+            <label class="form-label" for="input-edit-course-name">講座名</label>
+            <input type="text" class="form-input" id="input-edit-course-name" autocomplete="off">
+          </div>
+        </div>
+        <div class="modal__footer">
+          <button class="btn btn-danger" id="btn-delete-course">
+            <span class="icon" id="icon-trash"></span> 削除
+          </button>
+          <span style="flex:1"></span>
+          <button class="btn btn-subtle" data-close-modal="modal-edit-course">キャンセル</button>
+          <button class="btn btn-primary" id="btn-confirm-edit-course">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ticket Detail Modal -->
+    <div class="modal-overlay" id="modal-ticket-detail">
+      <div class="modal">
+        <div class="modal__header">
+          <h3 class="modal__title" id="ticket-modal-title"></h3>
+          <button class="modal__close" data-close-modal="modal-ticket-detail">
+            <span class="icon" id="icon-close-ticket"></span>
+          </button>
+        </div>
+        <div class="modal__body">
+          <div class="ticket-detail">
+            <div class="ticket-detail__description" id="ticket-detail-desc"></div>
+
+            <div class="form-group">
+              <label class="form-label">ステータス</label>
+              <div class="status-selector" id="ticket-status-selector">
+                <button class="status-selector__btn" data-status="TODO">
+                  <span class="icon status-icon-todo"></span> 未着手
+                </button>
+                <button class="status-selector__btn" data-status="IN_PROGRESS">
+                  <span class="icon status-icon-progress"></span> 作業中
+                </button>
+                <button class="status-selector__btn" data-status="IN_REVIEW">
+                  <span class="icon status-icon-review"></span> 確認中
+                </button>
+                <button class="status-selector__btn" data-status="DONE">
+                  <span class="icon status-icon-done"></span> 完了
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="ticket-priority">優先度</label>
+              <select class="form-select" id="ticket-priority">
+                <option value="LOW">低</option>
+                <option value="MEDIUM">中</option>
+                <option value="HIGH">高</option>
+                <option value="URGENT">最高</option>
+              </select>
+            </div>
+
+            <div class="ticket-detail__info-grid">
+              <div class="ticket-detail__info-item">
+                <span class="ticket-detail__info-label">開始日</span>
+                <span class="ticket-detail__info-value" id="ticket-started-at">—</span>
+              </div>
+              <div class="ticket-detail__info-item">
+                <span class="ticket-detail__info-label">完了日</span>
+                <span class="ticket-detail__info-value" id="ticket-completed-at">—</span>
+              </div>
+              <div class="ticket-detail__info-item">
+                <span class="ticket-detail__info-label">作成日</span>
+                <span class="ticket-detail__info-value" id="ticket-created-at">—</span>
+              </div>
+              <div class="ticket-detail__info-item">
+                <span class="ticket-detail__info-label">更新日</span>
+                <span class="ticket-detail__info-value" id="ticket-updated-at">—</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="ticket-notes">メモ</label>
+              <textarea class="form-textarea" id="ticket-notes" placeholder="メモを入力..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal__footer">
+          <button class="btn btn-subtle" data-close-modal="modal-ticket-detail">閉じる</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Import/Export Modal -->
+    <div class="modal-overlay" id="modal-import-export">
+      <div class="modal">
+        <div class="modal__header">
+          <h3 class="modal__title">データ管理</h3>
+          <button class="modal__close" data-close-modal="modal-import-export">
+            <span class="icon" id="icon-close-ie"></span>
+          </button>
+        </div>
+        <div class="modal__body">
+          <div class="import-export">
+            <div class="import-export__section">
+              <h3>講座フォルダから一括インポート</h3>
+              <p>以下の講座名を選択してインポートできます。</p>
+              <div class="bulk-import-list" id="bulk-import-list"></div>
+              <div style="margin-top: var(--space-150); display: flex; gap: var(--space-100);">
+                <button class="btn btn-subtle" id="btn-select-all-import">全選択</button>
+                <button class="btn btn-primary" id="btn-bulk-import">選択した講座をインポート</button>
+              </div>
+            </div>
+
+            <div class="import-export__section">
+              <h3>エクスポート</h3>
+              <p>全データをJSONファイルとしてダウンロードします。</p>
+              <button class="btn" id="btn-export">
+                <span class="icon" id="icon-download"></span> JSONをダウンロード
+              </button>
+            </div>
+
+            <div class="import-export__section">
+              <h3>JSONインポート</h3>
+              <p>エクスポートしたJSONファイルからデータを復元します。</p>
+              <div class="file-drop-zone" id="file-drop-zone">
+                <div class="file-drop-zone__text">
+                  クリックしてJSONファイルを選択<br>
+                  またはファイルをドロップ
+                </div>
+                <input type="file" accept=".json" style="display:none" id="file-input">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container"></div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="icons.js"></script>
+  <script src="drag-drop.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
